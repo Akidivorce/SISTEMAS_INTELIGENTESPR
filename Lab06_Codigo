@@ -1,0 +1,84 @@
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.datasets import load_diabetes
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
+from sklearn.linear_model import LogisticRegression
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.svm import SVC
+
+# Cargar dataset
+data = pd.read_csv("SI_L006_KNN_DATASET.csv")
+
+# Separar features y variable objetivo
+X = data.drop(columns=['Outcome'])
+y = data['Outcome']
+
+# División 80/20
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+# Escalado
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train)
+X_test  = scaler.transform(X_test)
+
+# Buscar mejor K
+k_values = range(1, 21)
+accuracies = []
+for k in k_values:
+    knn = KNeighborsClassifier(n_neighbors=k)
+    knn.fit(X_train, y_train)
+    accuracies.append(accuracy_score(y_test, knn.predict(X_test)))
+
+best_k = k_values[np.argmax(accuracies)]
+print(f"Mejor K: {best_k} — Precisión: {max(accuracies):.2f}")
+
+# Modelo final
+knn_best = KNeighborsClassifier(n_neighbors=best_k)
+knn_best.fit(X_train, y_train)
+y_pred = knn_best.predict(X_test)
+
+# ── EVALUACIÓN ──
+print(f"Precisión con K={best_k}: {accuracy_score(y_test, y_pred):.2f}")
+print("Matriz de Confusión:\n", confusion_matrix(y_test, y_pred))
+print("Reporte de Clasificación:\n", classification_report(y_test, y_pred))
+
+# Distribución de la variable objetivo
+sns.countplot(x='Outcome', data=data)
+plt.title("Distribución de Diabetes (0=No, 1=Sí)")
+plt.show()
+
+# Histogramas por clase
+data.groupby('Outcome').hist(figsize=(12,8), bins=20)
+plt.suptitle("Distribución de variables por clase")
+plt.show()
+
+# Mapa de correlación
+plt.figure(figsize=(10, 7))
+sns.heatmap(data.corr(), annot=True, cmap='coolwarm', fmt='.2f')
+plt.title("Mapa de Correlación")
+plt.show()
+
+# Dispersión: Glucosa vs IMC
+sns.scatterplot(x='Glucose', y='BMI', hue='Outcome',
+                data=data, palette='coolwarm', alpha=0.7)
+plt.title("Glucosa vs IMC por diagnóstico de diabetes")
+plt.show()
+
+modelos = {
+    "KNN (mejor K)":        KNeighborsClassifier(n_neighbors=best_k),
+    "Regresión Logística":  LogisticRegression(max_iter=1000),
+    "Árbol de Decisión":    DecisionTreeClassifier(random_state=42),
+    "SVM":                  SVC(kernel='rbf', random_state=42)
+}
+
+print(f"{'Modelo':<25} {'Precisión':>10}")
+print("-" * 37)
+for nombre, modelo in modelos.items():
+    modelo.fit(X_train, y_train)
+    acc = accuracy_score(y_test, modelo.predict(X_test))
+    print(f"{nombre:<25} {acc:.4f}")
